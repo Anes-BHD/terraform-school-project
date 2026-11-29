@@ -23,7 +23,7 @@ Modular, secure and reproducible AWS infrastructure for a highly available web a
   S3 bucket: assets, ALB logs, backups · VPC 10.20.0.0/16 over 2 AZs
 ```
 
-Flow: Developers → Git → CI/CD pipeline → Terraform → AWS (network, load balancer, auto scaling, database, storage). Details: [docs/architecture.md](docs/architecture.md), security choices: [docs/security.md](docs/security.md), costs: [docs/costs.md](docs/costs.md).
+Flow: Developers → Git → CI/CD pipeline → Terraform → AWS (network, load balancer, auto scaling, database, storage).
 
 ## Repository layout
 
@@ -36,7 +36,6 @@ environments/                     one root module + one state per environment
 scripts/
   bootstrap-backend/              creates the remote state bucket + pipeline OIDC role
   check-distribution.sh           load-balancing test
-docs/                             architecture, security, costs, test results (+ raw logs)
 .gitignore
 README.md
 LICENSE
@@ -174,8 +173,6 @@ GitHub setup:
 
 ## Tests (PDF §22)
 
-Results of the dev run, with command output and timestamps: [docs/test-results.md](docs/test-results.md).
-
 | Test | Command |
 |---|---|
 | Format | `terraform fmt -check -recursive` |
@@ -190,9 +187,9 @@ Results of the dev run, with command output and timestamps: [docs/test-results.m
 
 ## Costs and known limits
 
-See [docs/costs.md](docs/costs.md). Main paid resources: NAT Gateway(s), ALB, EC2 instances, RDS (×2 with Multi-AZ), public IPv4 addresses, CloudWatch logs, S3. Limits:
+Main paid resources: NAT Gateway(s), ALB, EC2 instances, RDS (×2 with Multi-AZ), public IPv4 addresses, CloudWatch logs, S3. Limits:
 - HTTP only unless an ACM certificate is provided; the demo page is static nginx.
-- The pipeline role uses `PowerUserAccess` + project-scoped IAM (see docs/security.md).
+- The pipeline role uses `PowerUserAccess` + project-scoped IAM.
 - An abrupt instance loss can cause failed requests for up to ~30 s (health check 15 s × 2) before the ALB stops routing to it.
 - AWS Academy Learner Lab: only `us-east-1`/`us-west-2`, no IAM role creation (instances use `LabInstanceProfile`, no VPC Flow Logs, no OIDC pipeline role, so the CI apply jobs cannot authenticate), S3 buckets created with the CLI, credentials valid for one lab session.
 
