@@ -1,0 +1,36 @@
+# Copy to terraform.tfvars and adjust. This file contains NO secret:
+# the RDS password is created by AWS and stored in Secrets Manager.
+
+aws_region   = "us-east-1"
+project_name = "cloud5"
+environment  = "dev"
+owner        = "your-team-name"
+
+vpc_cidr            = "10.20.0.0/16"
+public_subnet_cidrs = ["10.20.1.0/24", "10.20.2.0/24"]
+app_subnet_cidrs    = ["10.20.11.0/24", "10.20.12.0/24"]
+db_subnet_cidrs     = ["10.20.21.0/24", "10.20.22.0/24"]
+single_nat_gateway  = true
+
+# Pinned AZs (leave empty to use the first available AZs of the region).
+availability_zones = ["us-east-1a", "us-east-1b"]
+
+# AWS Academy Learner Lab: no IAM role creation.
+use_existing_instance_profile = true
+enable_flow_logs              = false
+manage_storage_bucket         = false # bucket <project>-dev-storage-<account> created with the AWS CLI
+
+instance_type = "t3.micro"
+min_size      = 2
+max_size      = 4
+
+db_instance_class          = "db.t3.micro"
+db_multi_az                = false
+db_backup_retention_period = 1
+db_deletion_protection     = false
+
+s3_force_destroy       = true
+enable_alb_access_logs = true
+
+# Optional: ACM certificate in the same region to enable HTTPS.
+# certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/xxxx"

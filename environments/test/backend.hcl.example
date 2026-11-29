@@ -1,0 +1,4 @@
+# Copy to backend.hcl, then: terraform init -backend-config=backend.hcl
+# The bucket is created by scripts/bootstrap-backend (see README).
+bucket = "cloud5-terraform-state-123456789012"
+region = "us-east-1"
