@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cloud5 Web App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Cloud5 Web App</h1>
+    <p class="subtitle">Deployed with Terraform behind an Application Load Balancer</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Served by</h2>
+      <dl class="info">
+        <dt>Host</dt><dd id="host">__HOSTNAME__</dd>
+        <dt>Instance</dt><dd>__INSTANCE_ID__</dd>
+        <dt>Availability zone</dt><dd>__AZ__</dd>
+        <dt>Environment</dt><dd>__ENVIRONMENT__</dd>
+        <dt>App version</dt><dd>__APP_VERSION__</dd>
+      </dl>
+      <p class="hint">Reload the page: the load balancer sends each request to one of the instances.</p>
+      <p class="raw">Host: __HOSTNAME__</p>
+    </section>
+
+    <section class="card">
+      <h2>Notes</h2>
+      <form id="note-form">
+        <input id="note-input" type="text" placeholder="Write a note" maxlength="120" required>
+        <button type="submit">Add</button>
+      </form>
+      <ul id="notes"></ul>
+      <p class="hint">Notes are kept in your browser only.</p>
+    </section>
+  </main>
+
+  <footer>Project cloud5 · Terraform · AWS</footer>
+  <script src="app.js"></script>
+</body>
+</html>
