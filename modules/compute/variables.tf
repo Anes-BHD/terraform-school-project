@@ -132,3 +132,9 @@ variable "app_dir" {
   type        = string
   default     = "app"
 }
+
+variable "enable_instance_refresh" {
+  description = "Start a rolling instance refresh when the launch template changes. false where autoscaling:StartInstanceRefresh is denied (AWS Academy Learner Lab)."
+  type        = bool
+  default     = true
+}

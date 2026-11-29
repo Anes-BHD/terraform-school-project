@@ -148,6 +148,12 @@ variable "app_repo_ref" {
   default     = "main"
 }
 
+variable "enable_instance_refresh" {
+  description = "Rolling instance refresh when the launch template changes (denied in AWS Academy Learner Labs)."
+  type        = bool
+  default     = true
+}
+
 variable "db_instance_class" {
   description = "RDS instance class."
   type        = string

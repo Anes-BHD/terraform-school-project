@@ -78,11 +78,18 @@ resource "aws_autoscaling_group" "this" {
     version = aws_launch_template.this.latest_version
   }
 
-  instance_refresh {
-    strategy = "Rolling"
+  # Rolling replacement of the instances when the launch template changes.
+  # Disabled where autoscaling:StartInstanceRefresh is denied (AWS Academy
+  # Learner Lab): instances then keep the old version until they are replaced.
+  dynamic "instance_refresh" {
+    for_each = var.enable_instance_refresh ? [1] : []
 
-    preferences {
-      min_healthy_percentage = 50
+    content {
+      strategy = "Rolling"
+
+      preferences {
+        min_healthy_percentage = 50
+      }
     }
   }
 

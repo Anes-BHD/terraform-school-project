@@ -150,11 +150,12 @@ With `manage_storage_bucket = false`, Terraform removes the bucket settings but 
 | `s3_force_destroy` | true | true | false | Destroy non-empty bucket |
 | `certificate_arn` | null | null | null | Optional HTTPS |
 | `app_repo_url` / `app_repo_ref` | this repository / `main` | same | same | Web application cloned by the instances |
+| `enable_instance_refresh` | false\* | false\* | false\* | Rolling instance refresh on launch template change |
 | `use_existing_instance_profile` | true | true | true | Reuse `LabInstanceProfile` instead of creating the EC2 role |
 | `enable_flow_logs` | false | false | false | VPC Flow Logs (need an IAM role) |
 | `manage_storage_bucket` | false\* | false\* | false\* | Create the S3 bucket with Terraform |
 
-\* value in `terraform.tfvars.example` for the Learner Lab; the variable default is `true`. Outside the lab, set `use_existing_instance_profile = false`, `enable_flow_logs = true` and `manage_storage_bucket = true`.
+\* value in `terraform.tfvars.example` for the Learner Lab; the variable default is `true`. Outside the lab, set `use_existing_instance_profile = false`, `enable_flow_logs = true`, `manage_storage_bucket = true` and `enable_instance_refresh = true`.
 
 Tags on every resource: `Project`, `Environment`, `Owner`, `ManagedBy = Terraform`. Names: `<project>-<environment>-<resource>`.
 
@@ -191,10 +192,10 @@ GitHub setup:
 ## Costs and known limits
 
 Main paid resources: NAT Gateway(s), ALB, EC2 instances, RDS (×2 with Multi-AZ), public IPv4 addresses, CloudWatch logs, S3. Limits:
-- HTTP only unless an ACM certificate is provided; the web application is a static site on nginx, cloned from this public repository at boot (a new version needs an instance refresh).
+- HTTP only unless an ACM certificate is provided; the web application is a static site on nginx, cloned from this public repository at boot (a new version needs the instances to be replaced: instance refresh, or one by one in the Learner Lab where `enable_instance_refresh = false`).
 - The pipeline role uses `PowerUserAccess` + project-scoped IAM.
 - An abrupt instance loss can cause failed requests for up to ~30 s (health check 15 s × 2) before the ALB stops routing to it.
-- AWS Academy Learner Lab: only `us-east-1`/`us-west-2`, no IAM role creation (instances use `LabInstanceProfile`, no VPC Flow Logs, no OIDC pipeline role, so the CI apply jobs cannot authenticate), S3 buckets created with the CLI, credentials valid for one lab session.
+- AWS Academy Learner Lab: only `us-east-1`/`us-west-2`, no instance refresh (`autoscaling:StartInstanceRefresh` is denied), no IAM role creation (instances use `LabInstanceProfile`, no VPC Flow Logs, no OIDC pipeline role, so the CI apply jobs cannot authenticate), S3 buckets created with the CLI, credentials valid for one lab session.
 
 ## Troubleshooting
 

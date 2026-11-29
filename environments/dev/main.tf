@@ -71,7 +71,9 @@ module "compute" {
   target_group_arns     = [module.load_balancer.target_group_arn]
   app_repo_url          = var.app_repo_url
   app_repo_ref          = var.app_repo_ref
-  tags                  = local.common_tags
+
+  enable_instance_refresh = var.enable_instance_refresh
+  tags                    = local.common_tags
 }
 
 module "database" {
