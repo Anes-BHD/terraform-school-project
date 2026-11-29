@@ -1,0 +1,22 @@
+# Terraform working directories and state (never commit state)
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Local variable and backend values (use the *.example files as templates)
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+backend.hcl
+
+# Keep the provider lock files
+!.terraform.lock.hcl
