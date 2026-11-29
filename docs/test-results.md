@@ -22,7 +22,7 @@
 | Failure (controlled) | `aws autoscaling terminate-instance-in-auto-scaling-group` | Service still available | ✅ 89 / 89 requests HTTP 200; replaced in ~1 min 40 s |
 | Auto Scaling | `set-desired-capacity` 4, then 2 | Instance count adapts | ✅ 4 InService (2 per AZ), traffic on 4 hosts; back to 2 (1 per AZ) |
 | DB security | Connect to RDS from the Internet | Refused | ✅ Endpoint resolves to a private IP, no connection on 3306, `PubliclyAccessible = false` |
-| Destruction | `terraform destroy` | Resources deleted | ⏳ Not run yet |
+| Destruction | `terraform plan -destroy` + `terraform apply` | Resources deleted | ✅ 46 destroyed in ~2 min; nothing left in AWS or in the dev state |
 
 ---
 
@@ -206,6 +206,35 @@ exit=0
 
 The manual capacity change was reverted, so the infrastructure matches the Terraform code again.
 
+## 8. Destruction
+
+```
+[2026-11-29T17:21:40Z] $ terraform plan -destroy -out=destroy.tfplan
+Plan: 0 to add, 0 to change, 46 to destroy.
+
+[2026-11-29T17:21:57Z] $ terraform apply destroy.tfplan
+module.compute.aws_autoscaling_group.this: Destruction complete after 1m49s
+module.database.aws_db_instance.this: Destruction complete after 1m53s
+Apply complete! Resources: 0 added, 0 changed, 46 destroyed.
+[2026-11-29T17:24:00Z] exit=0
+```
+
+Verification after the destroy:
+
+| Check | Result |
+|---|---|
+| `terraform state list` (dev) | 0 entries |
+| VPCs tagged `Project=cloud5` | 0 |
+| ALB `cloud5-dev-alb` | not found |
+| ASG `cloud5-dev-asg` / EC2 instances | 0 / 0 |
+| NAT gateway `nat-0dbf2dbef1039ad25` | `deleted` |
+| Elastic IPs tagged `Project=cloud5` | 0 |
+| RDS `cloud5-dev-db` | `DBInstanceNotFound` |
+
+Kept on purpose:
+- `cloud5-terraform-state-<account>`: remote state bucket (bootstrap, `prevent_destroy`); it still holds the now empty `dev/terraform.tfstate`.
+- `cloud5-dev-storage-<account>`: created with the AWS CLI (`manage_storage_bucket = false`), so the destroy only removed its Terraform-managed settings; the bucket and its ALB access logs are kept.
+
 ## Notes and limits
 
 - **Failover window:** with an abrupt instance loss, clients can see failed requests for up to
@@ -216,6 +245,6 @@ The manual capacity change was reverted, so the infrastructure matches the Terra
   the AWS CLI because the lab denies `s3:GetBucketObjectLockConfiguration`, which the Terraform AWS
   provider requires to manage `aws_s3_bucket`. Their settings (versioning, encryption, public access
   block, lifecycle, policy) are managed by Terraform.
-- **Not run yet:** `terraform destroy` (destruction test) and the CI/CD pipeline run.
+- **Not run yet:** the CI/CD pipeline run (no OIDC role can be created in the lab account).
 
 Full unedited logs: [`docs/test-logs/`](test-logs/).
