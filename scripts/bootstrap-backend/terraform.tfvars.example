@@ -1,0 +1,13 @@
+aws_region        = "us-east-1"
+project_name      = "cloud5"
+owner             = "your-team-name"
+# AWS Academy Learner Lab: create the bucket with the AWS CLI first, then
+# manage only its settings (the lab denies a read the provider needs).
+# manage_state_bucket = false
+
+# GitHub OIDC role: off by default (IAM role creation is denied in AWS Academy labs).
+create_github_oidc = false
+github_repository  = "your-github-user/terraform-cloud-project"
+
+# Optional: restrict state access to these admins (+ the pipeline role).
+# admin_principal_arns = ["arn:aws:iam::123456789012:user/alice"]
