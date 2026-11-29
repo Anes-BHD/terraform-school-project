@@ -1,0 +1,43 @@
+=== [2026-11-29T16:43:15Z] Initial state
+[2026-11-29T16:43:15Z] ASG:
+    i-0aae41a21fafa57a7	us-east-1b	InService	Healthy
+    i-0ba3cc6f7895b195f	us-east-1a	InService	Healthy
+[2026-11-29T16:43:16Z] Target group:
+    i-0aae41a21fafa57a7	healthy	None
+    i-0ba3cc6f7895b195f	healthy	None
+=== [2026-11-29T16:43:29Z] $ aws autoscaling terminate-instance-in-auto-scaling-group --instance-id i-0aae41a21fafa57a7 --no-should-decrement-desired-capacity
+InProgress	Terminating EC2 instance: i-0aae41a21fafa57a7
+=== [2026-11-29T16:43:50Z] During outage: $ scripts/check-distribution.sh dev 20
+Target: http://cloud5-dev-alb-1390764285.us-east-1.elb.amazonaws.com (20 requests)
+     20 Host: ip-10-20-11-67.ec2.internal
+[2026-11-29T16:43:59Z] ASG:
+    i-0aae41a21fafa57a7	us-east-1b	Terminating	Healthy
+    i-0b2ca75e8071999bb	us-east-1b	InService	Healthy
+    i-0ba3cc6f7895b195f	us-east-1a	InService	Healthy
+[2026-11-29T16:44:00Z] Target group:
+    i-0b2ca75e8071999bb	unhealthy	Target.FailedHealthChecks
+    i-0ba3cc6f7895b195f	healthy	None
+=== [2026-11-29T16:44:31Z] Poll (+30s)
+[2026-11-29T16:44:31Z] ASG:
+    i-0b2ca75e8071999bb	us-east-1b	InService	Healthy
+    i-0ba3cc6f7895b195f	us-east-1a	InService	Healthy
+[2026-11-29T16:44:33Z] Target group:
+    i-0b2ca75e8071999bb	unhealthy	Target.FailedHealthChecks
+    i-0ba3cc6f7895b195f	healthy	None
+=== [2026-11-29T16:45:07Z] Poll (+66s)
+[2026-11-29T16:45:07Z] ASG:
+    i-0b2ca75e8071999bb	us-east-1b	InService	Healthy
+    i-0ba3cc6f7895b195f	us-east-1a	InService	Healthy
+[2026-11-29T16:45:08Z] Target group:
+    i-0b2ca75e8071999bb	healthy	None
+    i-0ba3cc6f7895b195f	healthy	None
+=== [2026-11-29T16:45:12Z] RECOVERED
+=== [2026-11-29T16:45:12Z] After recovery: $ scripts/check-distribution.sh dev 20
+Target: http://cloud5-dev-alb-1390764285.us-east-1.elb.amazonaws.com (20 requests)
+     10 Host: ip-10-20-11-67.ec2.internal
+     10 Host: ip-10-20-12-87.ec2.internal
+=== Continuous probe (2026-11-29T16:43:15Z -> 2026-11-29T16:45:18Z): status code counts
+     89 200
+Non-200 responses:
+    none
+=== DONE
