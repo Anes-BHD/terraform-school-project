@@ -1,4 +1,6 @@
-# Default values = sizing of the test environment (PDF §17-18).
+# Default values = sizing of the test environment (PDF §17-18): between dev and prod.
+# Like prod: Multi-AZ RDS and 7-day backups. Like dev: one NAT gateway and no
+# deletion protection, so the environment stays cheap and can be destroyed after a demo.
 
 variable "aws_region" {
   description = "AWS region where the infrastructure is deployed."
@@ -150,13 +152,19 @@ variable "db_instance_class" {
 variable "db_multi_az" {
   description = "Deploy RDS in Multi-AZ mode (standby in a second AZ)."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "db_backup_retention_period" {
   description = "RDS automated backup retention in days."
   type        = number
-  default     = 1
+  default     = 7
+}
+
+variable "db_apply_immediately" {
+  description = "Apply RDS changes immediately instead of in the next maintenance window."
+  type        = bool
+  default     = true
 }
 
 variable "db_deletion_protection" {

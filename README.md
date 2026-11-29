@@ -142,8 +142,9 @@ With `manage_storage_bucket = false`, Terraform removes the bucket settings but 
 | `min_size` / `max_size` | 2 / 4 | 2 / 4 | 2 / 4 | ASG size |
 | `db_instance_class` | db.t3.micro | db.t3.micro | db.t3.micro | RDS class |
 | `single_nat_gateway` | true | true | false | 1 NAT vs 1 per AZ |
-| `db_multi_az` | false | false | true | RDS standby |
-| `db_backup_retention_period` | 1 | 1 | 7 | RDS backup days |
+| `db_multi_az` | false | true | true | RDS standby |
+| `db_backup_retention_period` | 1 | 7 | 7 | RDS backup days |
+| `db_apply_immediately` | true | true | false | RDS changes now vs maintenance window |
 | `db_deletion_protection` | false | false | true | RDS protection |
 | `s3_force_destroy` | true | true | false | Destroy non-empty bucket |
 | `certificate_arn` | null | null | null | Optional HTTPS |

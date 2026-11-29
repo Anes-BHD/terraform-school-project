@@ -25,8 +25,8 @@ min_size      = 2
 max_size      = 4
 
 db_instance_class          = "db.t3.micro"
-db_multi_az                = false
-db_backup_retention_period = 1
+db_multi_az                = true # standby in the second AZ (like prod)
+db_backup_retention_period = 7    # like prod
 db_deletion_protection     = false
 
 s3_force_destroy       = true
