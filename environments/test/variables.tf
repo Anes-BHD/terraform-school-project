@@ -138,6 +138,18 @@ variable "max_size" {
   }
 }
 
+variable "app_repo_url" {
+  description = "Public Git repository cloned by the instances to get the web application (folder app/)."
+  type        = string
+  default     = "https://github.com/Anes-BHD/terraform-school-project.git"
+}
+
+variable "app_repo_ref" {
+  description = "Branch or tag of the web application to deploy."
+  type        = string
+  default     = "main"
+}
+
 variable "db_instance_class" {
   description = "RDS instance class."
   type        = string

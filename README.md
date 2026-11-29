@@ -33,6 +33,7 @@ modules/                          reusable modules
   network/ security/ load-balancer/ compute/ database/ storage/
 environments/                     one root module + one state per environment
   dev/ test/ prod/
+app/                              static web application cloned by the instances at boot
 scripts/
   bootstrap-backend/              creates the remote state bucket + pipeline OIDC role
   check-distribution.sh           load-balancing test
@@ -124,7 +125,7 @@ With `manage_storage_bucket = false`, Terraform removes the bucket settings but 
 | [network](modules/network) | VPC, public/app/db subnets, IGW, NAT, route tables, flow logs |
 | [security](modules/security) | ALB/app/DB security groups, least-privilege EC2 IAM role + instance profile (or an existing profile) |
 | [load-balancer](modules/load-balancer) | ALB, target group + health check, HTTP/HTTPS listeners |
-| [compute](modules/compute) | Launch Template, user_data, Auto Scaling Group, CPU scaling policy |
+| [compute](modules/compute) | Launch Template, user_data (clones and serves `app/`), Auto Scaling Group, CPU scaling policy |
 | [database](modules/database) | RDS MySQL, subnet group, parameter group, managed secret |
 | [storage](modules/storage) | S3 bucket, versioning, encryption, lifecycle rules |
 
@@ -148,6 +149,7 @@ With `manage_storage_bucket = false`, Terraform removes the bucket settings but 
 | `db_deletion_protection` | false | false | true | RDS protection |
 | `s3_force_destroy` | true | true | false | Destroy non-empty bucket |
 | `certificate_arn` | null | null | null | Optional HTTPS |
+| `app_repo_url` / `app_repo_ref` | this repository / `main` | same | same | Web application cloned by the instances |
 | `use_existing_instance_profile` | true | true | true | Reuse `LabInstanceProfile` instead of creating the EC2 role |
 | `enable_flow_logs` | false | false | false | VPC Flow Logs (need an IAM role) |
 | `manage_storage_bucket` | false\* | false\* | false\* | Create the S3 bucket with Terraform |
@@ -189,7 +191,7 @@ GitHub setup:
 ## Costs and known limits
 
 Main paid resources: NAT Gateway(s), ALB, EC2 instances, RDS (×2 with Multi-AZ), public IPv4 addresses, CloudWatch logs, S3. Limits:
-- HTTP only unless an ACM certificate is provided; the demo page is static nginx.
+- HTTP only unless an ACM certificate is provided; the web application is a static site on nginx, cloned from this public repository at boot (a new version needs an instance refresh).
 - The pipeline role uses `PowerUserAccess` + project-scoped IAM.
 - An abrupt instance loss can cause failed requests for up to ~30 s (health check 15 s × 2) before the ALB stops routing to it.
 - AWS Academy Learner Lab: only `us-east-1`/`us-west-2`, no IAM role creation (instances use `LabInstanceProfile`, no VPC Flow Logs, no OIDC pipeline role, so the CI apply jobs cannot authenticate), S3 buckets created with the CLI, credentials valid for one lab session.
@@ -200,7 +202,7 @@ Main paid resources: NAT Gateway(s), ALB, EC2 instances, RDS (×2 with Multi-AZ)
 |---|---|
 | `Error acquiring the state lock` | Another run is in progress; wait, or `terraform force-unlock <id>` if a run crashed |
 | `Backend initialization required` | `terraform init -backend-config=backend.hcl -reconfigure` |
-| Targets `unhealthy` | Wait ~3 min for user_data; check NAT routing and SG app ← ALB on port 80; connect with `aws ssm start-session --target <instance-id>` and check `systemctl status nginx` |
+| Targets `unhealthy` | Wait ~3 min for user_data; check NAT routing and SG app ← ALB on port 80; connect with `aws ssm start-session --target <instance-id>` and check `systemctl status nginx` and `/var/log/webapp-bootstrap.log` |
 | RDS destroy fails | Set `db_deletion_protection = false`, apply, then destroy |
 | S3 `BucketNotEmpty` on destroy | `s3_force_destroy = true` (dev/test) or empty the bucket |
 | `AccessDenied ... s3:GetBucketObjectLockConfiguration` (Learner Lab) | Create the bucket with the CLI and use `manage_state_bucket = false` / `manage_storage_bucket = false` |

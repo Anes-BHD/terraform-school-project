@@ -20,7 +20,7 @@ variable "ami_id" {
 }
 
 variable "user_data" {
-  description = "Startup script (plain text). null = demo nginx script in templates/user_data.sh."
+  description = "Startup script (plain text). null = templates/user_data.sh, which clones and serves the web application."
   type        = string
   default     = null
 }
@@ -108,4 +108,27 @@ variable "tags" {
   description = "Tags applied to instances and volumes launched by the ASG (provider default_tags do not reach them)."
   type        = map(string)
   default     = {}
+}
+
+variable "app_repo_url" {
+  description = "Public Git repository cloned at boot to get the web application. Empty = fallback page only."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.app_repo_url == "" || can(regex("^https://", var.app_repo_url))
+    error_message = "app_repo_url must be an https:// Git URL or empty."
+  }
+}
+
+variable "app_repo_ref" {
+  description = "Branch or tag of app_repo_url to deploy."
+  type        = string
+  default     = "main"
+}
+
+variable "app_dir" {
+  description = "Folder of the repository that contains the static web application."
+  type        = string
+  default     = "app"
 }

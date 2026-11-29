@@ -69,6 +69,8 @@ module "compute" {
   app_security_group_id = module.security.app_security_group_id
   instance_profile_name = module.security.instance_profile_name
   target_group_arns     = [module.load_balancer.target_group_arn]
+  app_repo_url          = var.app_repo_url
+  app_repo_ref          = var.app_repo_ref
   tags                  = local.common_tags
 }
 

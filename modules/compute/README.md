@@ -1,8 +1,8 @@
 # Module `compute`
 
-Launch Template (Amazon Linux 2023, IMDSv2 only, encrypted gp3 root volume, nginx demo `user_data`), Auto Scaling Group over the private app subnets (ELB health checks, rolling instance refresh) and a target-tracking CPU scaling policy.
+Launch Template (Amazon Linux 2023, IMDSv2 only, encrypted gp3 root volume, `user_data` that clones and serves the web application), Auto Scaling Group over the private app subnets (ELB health checks, rolling instance refresh) and a target-tracking CPU scaling policy.
 
-The default `templates/user_data.sh` installs nginx and displays the instance hostname, so refreshing the ALB URL shows which instance answered.
+The default `templates/user_data.sh` installs nginx and git, clones `app_repo_url` (branch `app_repo_ref`), copies the `app_dir` folder to the web root and fills in the instance host name, ID and AZ, so refreshing the ALB URL shows which instance answered. If the clone fails, a fallback page with the host name is served so the health check still passes. Boot log: `/var/log/webapp-bootstrap.log`.
 
 ## Inputs
 | Name | Type | Default | Description |
@@ -20,7 +20,10 @@ The default `templates/user_data.sh` installs nginx and displays the instance ho
 | `root_volume_size` | number | `8` | GiB |
 | `detailed_monitoring` | bool | `false` | 1-min metrics (extra cost) |
 | `cpu_target_value` | number | `50` | Target CPU % |
-| `tags` | map(string) | `{}` | Tags for instances/volumes |
+| `tags` | map(string) | `{}` | Tags for instances/volumes (`Environment` is shown on the page) |
+| `app_repo_url` | string | `""` | Public https Git repository of the web application; empty = fallback page |
+| `app_repo_ref` | string | `main` | Branch or tag to deploy |
+| `app_dir` | string | `app` | Folder of the repository with the static site |
 
 ## Outputs
 `autoscaling_group_name`, `launch_template_id`, `ami_id`

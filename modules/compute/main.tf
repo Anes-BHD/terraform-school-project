@@ -4,8 +4,13 @@ data "aws_ssm_parameter" "al2023" {
 }
 
 locals {
-  ami_id    = coalesce(var.ami_id, nonsensitive(data.aws_ssm_parameter.al2023.value))
-  user_data = coalesce(var.user_data, file("${path.module}/templates/user_data.sh"))
+  ami_id = coalesce(var.ami_id, nonsensitive(data.aws_ssm_parameter.al2023.value))
+  user_data = coalesce(var.user_data, templatefile("${path.module}/templates/user_data.sh", {
+    app_repo_url = var.app_repo_url
+    app_repo_ref = var.app_repo_ref
+    app_dir      = var.app_dir
+    environment  = lookup(var.tags, "Environment", "")
+  }))
 }
 
 resource "aws_launch_template" "this" {
