@@ -47,6 +47,9 @@ resource "aws_db_instance" "this" {
   port                   = var.db_port
   publicly_accessible    = false
   multi_az               = var.multi_az
+  # false = changes that cause a restart or a Multi-AZ conversion wait for the
+  # maintenance window; true = applied as soon as Terraform runs.
+  apply_immediately = var.apply_immediately
 
   backup_retention_period    = var.backup_retention_period
   auto_minor_version_upgrade = true

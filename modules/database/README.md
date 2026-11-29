@@ -17,6 +17,7 @@ RDS MySQL instance in a private DB subnet group, with a parameter group (TLS req
 | `max_allocated_storage` | number | `50` | Storage autoscaling limit |
 | `multi_az` | bool | `false` | Standby in a 2nd AZ |
 | `backup_retention_period` | number | `1` | Days |
+| `apply_immediately` | bool | `false` | Apply changes now instead of in the maintenance window |
 | `deletion_protection` | bool | `false` | Protect from deletion |
 | `skip_final_snapshot` | bool | `true` | Skip snapshot on destroy |
 | `cloudwatch_logs_exports` | list(string) | `["error"]` | Exported logs |

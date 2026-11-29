@@ -159,6 +159,12 @@ variable "db_backup_retention_period" {
   default     = 1
 }
 
+variable "db_apply_immediately" {
+  description = "Apply RDS changes immediately instead of in the next maintenance window."
+  type        = bool
+  default     = true
+}
+
 variable "db_deletion_protection" {
   description = "Protect the RDS instance against deletion (a final snapshot is then taken on destroy)."
   type        = bool

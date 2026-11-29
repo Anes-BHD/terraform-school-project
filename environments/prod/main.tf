@@ -82,6 +82,7 @@ module "database" {
   db_port                 = 3306
   multi_az                = var.db_multi_az
   backup_retention_period = var.db_backup_retention_period
+  apply_immediately       = var.db_apply_immediately
   deletion_protection     = var.db_deletion_protection
   skip_final_snapshot     = !var.db_deletion_protection
 }

@@ -123,3 +123,9 @@ variable "cloudwatch_logs_exports" {
     error_message = "Allowed values: error, general, slowquery, audit, iam-db-auth-error."
   }
 }
+
+variable "apply_immediately" {
+  description = "Apply instance changes (class, Multi-AZ, ...) right away instead of during the next maintenance window. Keep false in prod."
+  type        = bool
+  default     = false
+}
