@@ -42,6 +42,144 @@ README.md
 LICENSE
 ```
 
+## Getting started (step by step)
+
+This walkthrough takes a new team member from an empty machine to a running environment in an **AWS Academy Learner Lab**. Run the commands from the repository root unless a step says otherwise. Each person's lab is a separate AWS account, so everything below (state bucket, environments) is created in your own lab.
+
+### Step 1: Install the tools
+
+| Tool | Minimum version | Check |
+|---|---|---|
+| Git | any recent | `git --version` |
+| Terraform | 1.10 | `terraform version` |
+| AWS CLI | v2 | `aws --version` |
+
+### Step 2: Get the code
+
+```bash
+git clone https://github.com/Anes-BHD/terraform-school-project.git
+cd terraform-school-project
+```
+
+### Step 3: Start the lab and connect the AWS CLI
+
+1. In AWS Academy, open the **Learner Lab** and click **Start Lab**. Wait until the indicator is green.
+2. Click **AWS Details → Show** and copy the three values into your terminal. Never write them into a file of the repository.
+
+   ```bash
+   export AWS_ACCESS_KEY_ID=<aws_access_key_id>
+   export AWS_SECRET_ACCESS_KEY=<aws_secret_access_key>
+   export AWS_SESSION_TOKEN=<aws_session_token>
+   export AWS_REGION=us-east-1
+   ```
+
+3. Check the connection and keep two values for the next steps:
+
+   ```bash
+   aws sts get-caller-identity
+   export ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+   export OWNER=Firstname_Lastname          # used for the Owner tag
+   ```
+
+The credentials expire when the lab session ends: repeat this step at every new session.
+
+### Step 4: Create the remote state backend (once per lab account)
+
+The lab blocks a call Terraform needs to create S3 buckets, so the bucket is created with the AWS CLI and Terraform only manages its settings (versioning, encryption, public access block, policy).
+
+```bash
+aws s3api create-bucket --bucket cloud5-terraform-state-$ACCOUNT --region us-east-1
+
+cd scripts/bootstrap-backend
+terraform init
+terraform plan -var owner=$OWNER -var manage_state_bucket=false -out=bootstrap.tfplan
+terraform apply bootstrap.tfplan
+cd ../..
+```
+
+The bootstrap keeps its own small state in `scripts/bootstrap-backend/terraform.tfstate` (git-ignored). Keep a copy of it somewhere safe.
+
+### Step 5: Prepare an environment
+
+The example uses `dev`; replace it by `test` or `prod` for the other environments.
+
+```bash
+ENV=dev
+
+# Project bucket of the environment (also created with the CLI in the lab)
+aws s3api create-bucket --bucket cloud5-$ENV-storage-$ACCOUNT --region us-east-1
+
+cd environments/$ENV
+
+# Backend: which bucket holds the state (git-ignored)
+cp backend.hcl.example backend.hcl
+sed -i "s/^bucket = .*/bucket = \"cloud5-terraform-state-$ACCOUNT\"/" backend.hcl
+
+# Variables: copy the example and set the owner (git-ignored, contains no secret)
+cp terraform.tfvars.example terraform.tfvars
+sed -i "s/^owner .*/owner        = \"$OWNER\"/" terraform.tfvars
+```
+
+`terraform.tfvars.example` already contains the Learner Lab settings (`use_existing_instance_profile = true`, `enable_flow_logs = false`, `manage_storage_bucket = false`, `enable_instance_refresh = false`). Leave them as they are in the lab.
+
+### Step 6: Initialise, check and plan
+
+```bash
+terraform init -backend-config=backend.hcl
+terraform fmt -check -recursive ../..
+terraform validate
+terraform plan -out=tfplan
+```
+
+Read the plan before going further. For a new environment it only adds resources (`Plan: 46 to add` for dev and test, `48` for prod), with `0 to change, 0 to destroy`.
+
+### Step 7: Deploy
+
+```bash
+terraform apply tfplan
+```
+
+It takes about 10 to 15 minutes (the RDS database is the slowest; about 17 minutes in prod because of Multi-AZ).
+
+### Step 8: Check that it works
+
+```bash
+terraform output -raw alb_url        # open this URL in a browser
+cd ../..
+scripts/check-distribution.sh $ENV 20
+```
+
+Wait 2 to 3 minutes after the apply for the instances to install nginx and clone the web application. The page shows **Cloud5 Web App** with the host, instance and AZ that answered; the script should list two different hosts.
+
+### Step 9: Work together on the code
+
+- Create a branch for each change, then open a pull request on GitHub: `git checkout -b feature/my-change`.
+- Before pushing, run `terraform fmt -recursive` and `terraform validate` in the environment you changed.
+- Never commit `terraform.tfvars`, `backend.hcl`, `*.tfstate`, plans (`tfplan`) or the `.terraform/` folder; `.gitignore` already excludes them.
+- If two people use the **same** AWS account, don't run `apply` at the same time on the same environment: Terraform locks the state and the second run waits or fails with `Error acquiring the state lock`.
+
+### Step 10: When the lab session ends
+
+The lab stops the EC2 instances at the end of a session, and the site returns `503`. At the next session:
+
+1. Start the lab and repeat Step 3 with the new credentials.
+2. Wait a few minutes: the Auto Scaling Group replaces the stopped instances by itself, and the new ones clone the web application again.
+3. `terraform plan` should then show `No changes`.
+
+### Step 11: Destroy when you are done
+
+Each environment keeps running (and spending the lab budget) until it is destroyed.
+
+```bash
+cd environments/$ENV
+terraform plan -destroy -out=destroy.tfplan
+terraform apply destroy.tfplan
+```
+
+- **prod** first needs `db_deletion_protection = false` in `terraform.tfvars` and an `apply`; the destroy then keeps a final database snapshot (`cloud5-prod-db-final`).
+- The buckets created with the CLI stay. Delete them only if you no longer need their content: `aws s3 rb s3://cloud5-$ENV-storage-$ACCOUNT --force`.
+- Keep the state bucket as long as one environment still exists.
+
 ## Prerequisites
 
 - Terraform ≥ 1.10 (S3 native locking `use_lockfile`), AWS provider `~> 5.0`
