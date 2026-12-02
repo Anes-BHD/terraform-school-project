@@ -93,7 +93,7 @@ variable "enable_flow_logs" {
 variable "manage_storage_bucket" {
   description = "Create the project S3 bucket with Terraform. false = it already exists (AWS Academy Learner Lab); only its settings are managed."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "use_existing_instance_profile" {
@@ -151,7 +151,7 @@ variable "app_repo_ref" {
 variable "enable_instance_refresh" {
   description = "Rolling instance refresh when the launch template changes (denied in AWS Academy Learner Labs)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "db_instance_class" {
