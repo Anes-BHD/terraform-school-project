@@ -176,7 +176,7 @@ terraform plan -destroy -out=destroy.tfplan
 terraform apply destroy.tfplan
 ```
 
-- **prod** first needs `db_deletion_protection = false` in `terraform.tfvars` and an `apply`; the destroy then keeps a final database snapshot (`cloud5-prod-db-final`).
+- **prod** first needs `db_deletion_protection = false` in `terraform.tfvars` and an `apply`. This also turns off the final snapshot (`skip_final_snapshot` follows deletion protection), so the database is deleted without a backup: export any data you want to keep before.
 - The buckets created with the CLI stay. Delete them only if you no longer need their content: `aws s3 rb s3://cloud5-$ENV-storage-$ACCOUNT --force`.
 - Keep the state bucket as long as one environment still exists.
 
@@ -252,7 +252,7 @@ terraform plan -destroy -out=destroy.tfplan
 terraform apply destroy.tfplan
 ```
 
-Destroy the **test** environment as soon as the demo is over. In prod, `db_deletion_protection = true` must first be set to `false` (and applied) before a destroy; a final snapshot is then taken.
+Destroy the **test** environment as soon as the demo is over. In prod, `db_deletion_protection = true` must first be set to `false` (and applied) before a destroy. While deletion protection is on, a destroy would take a final snapshot (`cloud5-prod-db-final`); once it is off, no final snapshot is taken.
 
 With `manage_storage_bucket = false`, Terraform removes the bucket settings but not the bucket itself; delete it afterwards with `aws s3 rb s3://cloud5-<env>-storage-$ACCOUNT --force`.
 

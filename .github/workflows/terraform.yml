@@ -1,9 +1,17 @@
 name: terraform
 
-# - Pull request: fmt, init, validate and plan for dev/test/prod (plan published).
-# - Push to main (protected branch): plan again, then apply dev automatically,
-#   test and prod only after manual approval (GitHub environments with
-#   required reviewers). Prod can never be applied from another branch.
+# Flow
+# - Pull request: fmt + Checkov (static scan) -> init/validate/plan for dev/test/prod
+#                 -> Checkov on each plan.
+# - Push to main: same checks, then apply dev automatically; test and prod only
+#                 after manual approval (GitHub environments with required reviewers).
+#
+# AWS auth: static credentials stored as GitHub secrets (AWS Academy Learner Lab
+# cannot create IAM roles / OIDC providers). Refresh the 3 secrets at every lab start.
+#
+# Required secrets:   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
+# Required variables: OWNER, TF_STATE_BUCKET
+# Optional variable:  CHECKOV_SOFT_FAIL = "true" (report findings without failing)
 
 on:
   pull_request:
@@ -14,7 +22,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write # OIDC federation with AWS, no static access keys
 
 concurrency:
   group: terraform-${{ github.ref }}
@@ -27,6 +34,9 @@ env:
   TF_INPUT: "false"
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Quality gates (no AWS access needed)
+  # ---------------------------------------------------------------------------
   fmt:
     name: Format check
     runs-on: ubuntu-latest
@@ -37,9 +47,36 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
       - run: terraform fmt -check -recursive
 
+  checkov:
+    name: Checkov (static scan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Checkov on Terraform code
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: terraform
+          download_external_modules: true
+          output_format: cli,sarif
+          output_file_path: console,checkov-static.sarif
+          soft_fail: ${{ vars.CHECKOV_SOFT_FAIL == 'true' }}
+
+      - name: Upload Checkov report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: checkov-static-report
+          path: checkov-static.sarif
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # 2. Plan for each environment + Checkov on the rendered plan
+  # ---------------------------------------------------------------------------
   plan:
     name: Plan (${{ matrix.environment }})
-    needs: fmt
+    needs: [fmt, checkov]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -58,10 +95,12 @@ jobs:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
 
-      - name: Configure AWS credentials (OIDC)
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: terraform init
@@ -83,6 +122,18 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The JSON plan has resolved values (modules, variables), so Checkov
+      # catches issues the static scan cannot. Never uploaded: it can hold secrets.
+      - name: Render plan as JSON for Checkov
+        run: terraform show -json tfplan > tfplan.json
+
+      - name: Checkov on plan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          file: environments/${{ matrix.environment }}/tfplan.json
+          framework: terraform_plan
+          soft_fail: ${{ vars.CHECKOV_SOFT_FAIL == 'true' }}
+
       - name: Publish plan
         uses: actions/upload-artifact@v4
         with:
@@ -92,6 +143,9 @@ jobs:
             environments/${{ matrix.environment }}/plan.txt
           retention-days: 7
 
+  # ---------------------------------------------------------------------------
+  # 3. Apply: dev automatic, test and prod behind manual approval
+  # ---------------------------------------------------------------------------
   apply-dev:
     name: Apply (dev)
     needs: plan
@@ -109,7 +163,9 @@ jobs:
           terraform_wrapper: false
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: actions/download-artifact@v4
         with:
@@ -135,7 +191,9 @@ jobs:
           terraform_wrapper: false
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: actions/download-artifact@v4
         with:
@@ -161,7 +219,9 @@ jobs:
           terraform_wrapper: false
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
       - uses: actions/download-artifact@v4
         with:
