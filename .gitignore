@@ -20,4 +20,6 @@ backend.hcl
 
 # Keep the provider lock files
 !.terraform.lock.hcl
+
+
 .checkov.yaml
