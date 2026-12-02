@@ -1,5 +1,5 @@
 name: terraform
-
+ 
 # Flow
 # - Pull request / manual run: fmt + Checkov (static), then plan-only for dev/test/prod.
 # - Push to main, strictly in this order (each step is its own job):
@@ -16,27 +16,27 @@ name: terraform
 # Required secrets:   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
 # Required variables: OWNER, TF_STATE_BUCKET
 # Optional variable:  CHECKOV_SOFT_FAIL = "true" (report findings without failing)
-
+ 
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
-
+ 
 permissions:
   contents: read
-
+ 
 concurrency:
   group: terraform-${{ github.ref }}
   cancel-in-progress: false
-
+ 
 env:
   TF_VERSION: "1.12.2"
   AWS_REGION: us-east-1
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
-
+ 
 jobs:
   # ---------------------------------------------------------------------------
   # Quality gates (no AWS access needed)
@@ -50,7 +50,7 @@ jobs:
         with:
           terraform_version: ${{ env.TF_VERSION }}
       - run: terraform fmt -check -recursive
-
+ 
   checkov:
     name: Checkov (static scan)
     runs-on: ubuntu-latest
@@ -72,7 +72,7 @@ jobs:
           name: checkov-static-report
           path: checkov-static.sarif
           retention-days: 7
-
+ 
   # ---------------------------------------------------------------------------
   # Pull requests / manual runs: plan only, no apply, no approval
   # ---------------------------------------------------------------------------
@@ -114,7 +114,7 @@ jobs:
           file: environments/${{ matrix.environment }}/tfplan.json
           framework: terraform_plan
           soft_fail: ${{ vars.CHECKOV_SOFT_FAIL == 'true' }}
-
+ 
   # ---------------------------------------------------------------------------
   # Push to main: Plan -> Apply, one environment after the other
   # ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ jobs:
     with:
       environment: dev
     secrets: inherit
-
+ 
   deploy-test:
     name: test
     needs: deploy-dev
@@ -135,7 +135,7 @@ jobs:
     with:
       environment: test
     secrets: inherit
-
+ 
   deploy-prod:
     name: prod
     needs: deploy-test
@@ -144,3 +144,4 @@ jobs:
     with:
       environment: prod
     secrets: inherit
+ 
