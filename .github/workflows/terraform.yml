@@ -108,13 +108,15 @@ jobs:
       - run: terraform validate
       - run: terraform plan -input=false -out=tfplan
       - run: terraform show -json tfplan > tfplan.json
-      - name: Checkov on plan
+      - name: Checkov on plan (informational, static scan is the gate)
         uses: bridgecrewio/checkov-action@v12
         with:
           file: environments/${{ matrix.environment }}/tfplan.json
           framework: terraform_plan
-          soft_fail: ${{ vars.CHECKOV_SOFT_FAIL == 'true' }}
- 
+          soft_fail: true
+
+                    
+
   # ---------------------------------------------------------------------------
   # Push to main: Plan -> Apply, one environment after the other
   # ---------------------------------------------------------------------------

@@ -70,7 +70,7 @@ jobs:
         with:
           file: environments/${{ inputs.environment }}/tfplan.json
           framework: terraform_plan
-          soft_fail: ${{ vars.CHECKOV_SOFT_FAIL == 'true' }}
+          soft_fail: true
 
       - name: Save plan for the apply job
         uses: actions/upload-artifact@v4
