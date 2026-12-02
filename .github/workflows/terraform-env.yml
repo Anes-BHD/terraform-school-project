@@ -64,8 +64,7 @@ jobs:
         run: terraform validate
 
       - name: Terraform Plan
-        run: terraform plan -input=false -out=tfplan
-
+        run: terraform plan -input=false -lock-timeout=5m -out=tfplan
       - name: Plan summary
         run: |
           terraform show -no-color tfplan > plan.txt
@@ -141,4 +140,4 @@ jobs:
             -backend-config="region=${{ env.AWS_REGION }}"
 
       - name: Apply reviewed plan
-        run: terraform apply -input=false tfplan
+        run: terraform apply -input=false -lock-timeout=5m tfplan
