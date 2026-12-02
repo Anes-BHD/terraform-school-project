@@ -1,10 +1,5 @@
 name: terraform-env
 
-# Reusable workflow: Plan then Apply for ONE environment.
-# The plan job carries the GitHub environment, so the "Required reviewers"
-# approval (test, prod) is asked before the plan. The apply job needs the plan
-# and consumes the exact saved plan file.
-
 on:
   workflow_call:
     inputs:
@@ -24,13 +19,19 @@ env:
   TF_VAR_owner: ${{ vars.OWNER }}
 
 jobs:
+
+  # --------------------------------------------------
+  # 1. TERRAFORM PLAN
+  # --------------------------------------------------
+
   plan:
     name: Plan (${{ inputs.environment }})
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }} # approval gate lives here
+
     defaults:
       run:
         working-directory: environments/${{ inputs.environment }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -47,24 +48,38 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Check required variables
-        run: test -n "${{ vars.TF_STATE_BUCKET }}" || { echo "::error::Repository variable TF_STATE_BUCKET is not set"; exit 1; }
+        run: |
+          test -n "${{ vars.TF_STATE_BUCKET }}" || {
+            echo "::error::TF_STATE_BUCKET is not configured"
+            exit 1
+          }
 
-      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ env.AWS_REGION }}"
-      - run: terraform validate
-      - run: terraform plan -input=false -out=tfplan
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="region=${{ env.AWS_REGION }}"
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -out=tfplan
 
       - name: Plan summary
         run: |
           terraform show -no-color tfplan > plan.txt
+
           {
-            echo "## Terraform plan - ${{ inputs.environment }}"
+            echo "## Terraform Plan - ${{ inputs.environment }}"
             echo '```'
             grep -E '^(Plan:|No changes)' plan.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # JSON plan is only used locally for Checkov and never uploaded (may hold secrets).
-      - run: terraform show -json tfplan > tfplan.json
+      - name: Generate JSON plan
+        run: terraform show -json tfplan > tfplan.json
+
       - name: Checkov on plan
         uses: bridgecrewio/checkov-action@v12
         with:
@@ -72,20 +87,32 @@ jobs:
           framework: terraform_plan
           soft_fail: true
 
-      - name: Save plan for the apply job
+      - name: Save Terraform Plan
         uses: actions/upload-artifact@v4
         with:
           name: tfplan-${{ inputs.environment }}
           path: environments/${{ inputs.environment }}/tfplan
           retention-days: 1
 
+  # --------------------------------------------------
+  # 2. MANUAL APPROVAL + TERRAFORM APPLY
+  # --------------------------------------------------
+
   apply:
     name: Apply (${{ inputs.environment }})
     needs: plan
     runs-on: ubuntu-latest
+
+    # GitHub approval is requested AFTER Plan succeeds.
+    # Apply starts only after approval.
+
+    environment:
+      name: ${{ inputs.environment }}
+
     defaults:
       run:
         working-directory: environments/${{ inputs.environment }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -101,10 +128,17 @@ jobs:
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - uses: actions/download-artifact@v4
+      - name: Download reviewed plan
+        uses: actions/download-artifact@v4
         with:
           name: tfplan-${{ inputs.environment }}
           path: environments/${{ inputs.environment }}
 
-      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ env.AWS_REGION }}"
-      - run: terraform apply -input=false tfplan
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="region=${{ env.AWS_REGION }}"
+
+      - name: Apply reviewed plan
+        run: terraform apply -input=false tfplan

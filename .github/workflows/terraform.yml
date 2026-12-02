@@ -1,62 +1,49 @@
 name: terraform
- 
-# Flow
-# - Pull request / manual run: fmt + Checkov (static), then plan-only for dev/test/prod.
-# - Push to main, strictly in this order (each step is its own job):
-#     Plan dev -> Apply dev
-#       -> [approval] Plan test -> Apply test
-#         -> [approval] Plan prod -> Apply prod
-#   The approval is the "Required reviewers" rule on the GitHub environments
-#   test and prod (Settings -> Environments). It is asked once per environment,
-#   right before its plan. dev has no reviewers, so it runs automatically.
-#
-# The per-environment plan/apply jobs live in terraform-env.yml (reusable workflow).
-#
-# AWS auth: static credentials (AWS Academy Learner Lab, no IAM roles / OIDC).
-# Required secrets:   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN
-# Required variables: OWNER, TF_STATE_BUCKET
-# Optional variable:  CHECKOV_SOFT_FAIL = "true" (report findings without failing)
- 
+
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
- 
+
 permissions:
   contents: read
- 
+
 concurrency:
   group: terraform-${{ github.ref }}
   cancel-in-progress: false
- 
+
 env:
   TF_VERSION: "1.12.2"
   AWS_REGION: us-east-1
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
- 
+
 jobs:
-  # ---------------------------------------------------------------------------
-  # Quality gates (no AWS access needed)
-  # ---------------------------------------------------------------------------
+  # --------------------------------------------------
+  # QUALITY GATES
+  # --------------------------------------------------
+
   fmt:
     name: Format check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
+
       - run: terraform fmt -check -recursive
- 
+
   checkov:
     name: Checkov (static scan)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Run Checkov on Terraform code
+
+      - name: Run Checkov
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: .
@@ -65,6 +52,7 @@ jobs:
           output_format: cli,sarif
           output_file_path: console,checkov-static.sarif
           soft_fail: ${{ vars.CHECKOV_SOFT_FAIL == 'true' }}
+
       - name: Upload Checkov report
         if: always()
         uses: actions/upload-artifact@v4
@@ -72,78 +60,109 @@ jobs:
           name: checkov-static-report
           path: checkov-static.sarif
           retention-days: 7
- 
-  # ---------------------------------------------------------------------------
-  # Pull requests / manual runs: plan only, no apply, no approval
-  # ---------------------------------------------------------------------------
+
+  # --------------------------------------------------
+  # PR / MANUAL RUN: PLAN ONLY
+  # --------------------------------------------------
+
   plan-only:
     name: Plan only (${{ matrix.environment }})
     needs: [fmt, checkov]
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
+
     strategy:
       fail-fast: false
       matrix:
         environment: [dev, test, prod]
+
     defaults:
       run:
         working-directory: environments/${{ matrix.environment }}
+
     env:
       TF_VAR_owner: ${{ vars.OWNER }}
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
           terraform_wrapper: false
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
+
       - name: Check required variables
-        run: test -n "${{ vars.TF_STATE_BUCKET }}" || { echo "::error::Repository variable TF_STATE_BUCKET is not set"; exit 1; }
-      - run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" -backend-config="region=${{ env.AWS_REGION }}"
-      - run: terraform validate
-      - run: terraform plan -input=false -out=tfplan
-      - run: terraform show -json tfplan > tfplan.json
-      - name: Checkov on plan (informational, static scan is the gate)
+        run: |
+          test -n "${{ vars.TF_STATE_BUCKET }}" || {
+            echo "::error::TF_STATE_BUCKET is not configured"
+            exit 1
+          }
+
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="region=${{ env.AWS_REGION }}"
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Generate JSON plan
+        run: terraform show -json tfplan > tfplan.json
+
+      - name: Checkov on plan
         uses: bridgecrewio/checkov-action@v12
         with:
           file: environments/${{ matrix.environment }}/tfplan.json
           framework: terraform_plan
           soft_fail: true
 
-                    
+  # --------------------------------------------------
+  # SEQUENTIAL DEPLOYMENT: DEV -> TEST -> PROD
+  # --------------------------------------------------
 
-  # ---------------------------------------------------------------------------
-  # Push to main: Plan -> Apply, one environment after the other
-  # ---------------------------------------------------------------------------
   deploy-dev:
-    name: dev
+    name: Deploy DEV
     needs: [fmt, checkov]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
     uses: ./.github/workflows/terraform-env.yml
+
     with:
       environment: dev
+
     secrets: inherit
- 
+
   deploy-test:
-    name: test
+    name: Deploy TEST
     needs: deploy-dev
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
     uses: ./.github/workflows/terraform-env.yml
+
     with:
       environment: test
+
     secrets: inherit
- 
+
   deploy-prod:
-    name: prod
+    name: Deploy PROD
     needs: deploy-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
     uses: ./.github/workflows/terraform-env.yml
+
     with:
       environment: prod
+
     secrets: inherit
- 
